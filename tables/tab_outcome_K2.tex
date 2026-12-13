@@ -1,0 +1,39 @@
+% Outcomes by VAE subtype, K = 2 (from tab_outcome_main_K2.csv, make_outcome_table.R 9 Dec).
+% Changes vs the generated file: K = 4 leftovers removed (Pairs column and "six pairs" footnote:
+% with two subtypes the global test is the pairwise test); "%" added to every percentage row.
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Outcomes of the two VAE subtypes. Estimate per subtype with 95\% CI. Each patient
+in its $k$-means cluster with certainty (BCH weights of 1, i.e.\ ordinary regression).}
+\label{tab:outcome_K2}
+\begin{tabular}{lrrrrr}
+\toprule
+ & \makecell[r]{$n$\\(events)} & \makecell[r]{Low\\burden} & \makecell[r]{High\\burden} & $p$ & SMD$^a$ \\
+\midrule
+\multicolumn{6}{l}{\textit{In the ICU (descriptive)$^b$}} \\
+\quad ICU death, \% & 3,024 (302) & 5 {\scriptsize (4, 6)} & 15 {\scriptsize (13, 16)} & -- & 0.34 \\
+\quad ICU length of stay, days$^d$ & 2,722 & 8.7 {\scriptsize (8.2, 9.2)} & 12.0 {\scriptsize (11.4, 12.6)} & -- & 0.32 \\
+\addlinespace
+\multicolumn{6}{l}{\textit{After the ICU$^c$}} \\
+\quad Death within 90 days, \% (primary) & 1,388 (209) & 10 {\scriptsize (8, 13)} & 20 {\scriptsize (17, 23)} & $<$0.001 & 0.27 \\
+\quad Death within 1 year, \%$^e$ & 1,230 (286) & 21 {\scriptsize (18, 24)} & 26 {\scriptsize (23, 29)} & 0.06 & 0.12 \\
+\quad Delirium coded (ICD F05), \%$^f$ & 1,528 (1,002) & 57 {\scriptsize (53, 60)} & 75 {\scriptsize (71, 77)} & $<$0.001 & 0.38 \\
+\quad Left hospital at ICU discharge, \%$^g$ & 1,324 (348) & 18 {\scriptsize (15, 21)} & 36 {\scriptsize (32, 40)} & $<$0.001 & 0.43 \\
+\quad \quad otherwise: days in hospital after ICU$^h$ & 976 & 10.7 {\scriptsize (10.1, 11.3)} & 11.9 {\scriptsize (11.1, 13.0)} & 0.06 & 0.15 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{\linewidth}\footnotesize
+$^a$ Standardised difference between the two subtypes (yes/no outcomes: version for proportions; days: on the log scale); about 0.2 small, 0.5 medium, 0.8 large.
+$^b$ All patients (ICU length of stay: ICU survivors), crude. Not tested: ICU death and discharge end the observed course that defines the subtypes.
+$^c$ Patients admitted from July 2021 (death: ICU survivors), complete cases. Adjusted for age, sex, SAPS II, SOFA, admission type and invasive ventilation at the first delirium; risks and means standardised to the analysis sample. $p$: Wald test (1 df), Holm-corrected across the secondary outcomes (not the primary). Death within 90 days is the primary outcome; the others are exploratory.
+$^d$ Geometric mean (linear regression of log days).
+$^e$ Patients discharged from the ICU by 30 August 2024 (one year of follow-up).
+$^f$ ICD-10 F05 as main or secondary diagnosis of the hospital case; patients with a diagnosis record.
+$^g$ Hospital survivors whose hospital case ended less than one day after ICU discharge (transfer or discharge home; destination not recorded).
+$^h$ Hospital survivors who stayed at least one day after ICU discharge; geometric mean.
+\end{minipage}
+\end{table}

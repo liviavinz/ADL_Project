@@ -1,0 +1,28 @@
+% Validation: admission / onset characteristics by subtype (make_validation_table.R); needs booktabs, makecell
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Admission and onset characteristics that differed between the subtypes (9 of 12; global BCH Wald test, Holm-adjusted across the 12 characteristics). Mean or \% per subtype with 95\% CI, BCH-weighted (corrected for uncertain subtype membership). Pairs: subtypes that differ (pairwise BCH contrasts, Holm across one pair). SMD: largest standardised difference between two subtypes, with the pair; rows ordered by it.}
+\label{tab:validation_K2}
+\begin{tabular}{lrrlll}
+\toprule
+ & \makecell[r]{Low\\burden (1)} & \makecell[r]{High\\burden (2)} & Holm $p$ & Pairs & SMD \\
+\midrule
+SAPS II at admission$^a$ & 47.9 {\scriptsize (46.8, 49.0)} & 55.8 {\scriptsize (54.7, 57.0)} & $<$0.001 & 1--2 & 0.48 {\scriptsize (1--2)} \\
+Age, years & 60.6 {\scriptsize (59.8, 61.4)} & 65.8 {\scriptsize (65.1, 66.5)} & $<$0.001 & 1--2 & 0.35 {\scriptsize (1--2)} \\
+SOFA at admission$^a$ & 8.4 {\scriptsize (8.2, 8.7)} & 9.3 {\scriptsize (9.0, 9.6)} & $<$0.001 & 1--2 & 0.23 {\scriptsize (1--2)} \\
+Ventilated at first delirium, \%$^a$ & 15 {\scriptsize (12, 17)} & 23 {\scriptsize (20, 26)} & $<$0.001 & 1--2 & 0.21 {\scriptsize (1--2)} \\
+Pre-existing dementia, \% & 1 {\scriptsize (1, 2)} & 4 {\scriptsize (3, 5)} & $<$0.001 & 1--2 & 0.19 {\scriptsize (1--2)} \\
+Planned admission, \%$^a$ & 27 {\scriptsize (24, 31)} & 21 {\scriptsize (18, 23)} & 0.007 & 1--2 & 0.16 {\scriptsize (1--2)} \\
+Admitted from July 2021, \% & 56 {\scriptsize (54, 59)} & 51 {\scriptsize (49, 54)} & 0.028 & 1--2 & 0.10 {\scriptsize (1--2)} \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{\linewidth}\footnotesize
+$^a$ Recorded from July 2021 only: patients admitted from then ($n \approx 1{,}600$).
+Also differed (several categories, no single value per subtype): Admission category (Holm $p$ <0.001); Main diagnosis (ICD-10 chapter) (Holm $p$ <0.001).
+Did not differ: Female (Holm $p$ 1.000); Days from ICU admission to first delirium (Holm $p$ 1.000); Ventilation started before first delirium (Holm $p$ 1.000).
+\end{minipage}
+\end{table}

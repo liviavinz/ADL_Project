@@ -1,0 +1,62 @@
+% Figure 1: VAE and clustering, drawn as an autoencoder hourglass, with tensor sizes per step
+% (needs tikz libraries arrows.meta)
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  cell/.style={draw, minimum width=5mm, minimum height=3.2mm, inner sep=0pt, fill=blue!12},
+  mucell/.style={draw, minimum width=5mm, minimum height=3.2mm, inner sep=0pt, fill=orange!25},
+  zcell/.style={draw, minimum width=5mm, minimum height=3.2mm, inner sep=0pt, fill=red!20},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  lab/.style={font=\scriptsize, align=center},
+  dim/.style={font=\scriptsize, align=center, text=black!55}]
+
+  % ---- input: one token per 8-h bin
+  \foreach \i in {0,...,9} \node[cell] at (0,1.44-\i*0.32) {};
+  \node[lab] at (0,2.15) {Input};
+  \node[dim] at (0,-2.35) {$32 \times L \times 16$\\tokens};
+
+  % ---- encoder (narrowing)
+  \draw[fill=green!12] (0.8,1.85) -- (4.0,1.0) -- (4.0,-1.0) -- (0.8,-1.85) -- cycle;
+  \node[lab] at (2.2,0) {\footnotesize\textbf{Encoder}\\[2pt]Transformer\\(4 layers, 4 heads)\\[1pt]\textit{or} BiLSTM\\(2 layers)};
+  \draw[arr] (0.3,0) -- (0.8,0);
+  \node[dim] at (2.4,-2.35) {$32 \times L \times 64$\\one vector per bin};
+
+  % ---- latent distribution: mu, sigma -> sampled z
+  \foreach \i in {0,...,3} \node[mucell] at (5.5,0.48-\i*0.32) {};
+  \foreach \i in {0,...,3} \node[zcell]  at (7.2,0.48-\i*0.32) {};
+  \draw[arr] (4.0,0) -- node[lab, above=1pt] {pool} (5.23,0);
+  \node[dim] at (4.62,-0.35) {$32 \times 64$};
+  \draw[arr] (5.77,0) -- node[lab, above=1pt] {sample} (6.93,0);
+  \node[lab] at (5.5,0.95) {$\mu, \sigma$};
+  \node[lab] at (7.2,0.95) {$z$};
+  \node[lab] at (6.35,1.75) {Latent distribution\\$z \sim \mathcal{N}(\mu, \sigma^2)$};
+  \node[dim] at (7.2,-1.0) {$32 \times 8$};
+  \node[dim] at (5.5,-1.0) {$32 \times 8$};
+
+  % ---- decoder (widening)
+  \draw[fill=green!12] (8.0,1.0) -- (11.2,1.85) -- (11.2,-1.85) -- (8.0,-1.0) -- cycle;
+  \node[lab] at (9.75,0) {\footnotesize\textbf{Decoder}\\[2pt]autoregressive\\MLP on $z$, time,\\medication and\\last observed bin};
+  \draw[arr] (7.47,0) -- (8.0,0);
+  \node[dim] at (9.3,-2.35) {input $32 \times L \times 70$:\\$z$, covariates, last bin};
+
+  % ---- output
+  \foreach \i in {0,...,9} \node[cell] at (12.0,1.44-\i*0.32) {};
+  \draw[arr] (11.2,0) -- (11.73,0);
+  \node[lab] at (12.0,2.15) {Output\\(outcomes only)};
+  \node[dim] at (12.1,-2.35) {$32 \times L \times 15$\\(8 + 7 scores)};
+
+  % ---- clustering on mu, after training
+  \node[draw, rounded corners=2pt, lab, fill=blue!6, text width=95mm] (clu) at (5.5,-3.45)
+       {\textbf{Clustering for subtypes}: $k$-means on $\mu$ of all patients ($3{,}024 \times 6$ active dims), $K$ by gap statistic};
+  \draw[arr] (5.5,-1.25) -- (clu.north);
+\end{tikzpicture}
+\caption{The VAE and the clustering. The encoder (pretrained, Figure~\ref{fig:pretrain})
+compresses each patient's course into a latent distribution; the decoder reconstructs the
+course from a sample $z$ (training loss: reconstruction + KL). After training, patients
+are clustered on their means $\mu$. Grey: tensor sizes for a batch of 32 patients of up
+to $L$ bins. The decoder reconstructs only the outcomes of each bin (consciousness: scores
+for 8 classes; items 2--8: one score each); time, medication and airway are its inputs,
+not targets.}
+\label{fig:pipeline}
+\end{figure}

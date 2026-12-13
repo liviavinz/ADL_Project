@@ -1,0 +1,27 @@
+% Simulation confirmation, reps 6-10: VAE with transformer and LSTM encoder (ar decoder, k 8, beta 1,
+% k-means + gap; setting chosen with the transformer) and shared HMM, same datasets
+\begin{table}[ht]
+\centering
+\small
+\caption{Simulation, confirmation datasets (replicates 6--10, not used for any choice).
+VAE: AR decoder, $k = 8$, $\beta = 1$, $k$-means with the gap statistic, with the
+transformer or the LSTM encoder (Section~\ref{sec:enc}). HMM: shared mixture HMM
+(4 arousable states + coma), $K$ by BIC with every subtype $\geq 5\%$. ARI against the true
+subtypes, mean over the 5 datasets. Benchmark: the true model (true parameters), i.e.\ the
+best ARI the data allow.}
+\label{tab:sim}
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{3}{c}{Correct $K$ (of 5)} & \multicolumn{3}{c}{ARI} & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+World (true $K$) & Transf. & LSTM & HMM & Transf. & LSTM & HMM & Benchmark \\
+\midrule
+No subtypes (1)    & 4 & 3 & 3 & --    & --    & --    & --    \\
+Two subtypes (2)   & 0 & 0 & 5 & 0.245 & 0.273 & 0.349 & 0.361 \\
+Three subtypes (3) & 4 & 5 & 3 & 0.270 & 0.270 & 0.357 & 0.361 \\
+Four subtypes (4)  & 0 & 0 & 2 & 0.260 & 0.280 & 0.293 & 0.370 \\
+\midrule
+Total / mean       & 8/20 & 8/20 & 13/20 & 0.258 & 0.274 & 0.333 & 0.36--0.37 \\
+\bottomrule
+\end{tabular}
+\end{table}

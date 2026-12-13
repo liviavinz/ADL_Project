@@ -1,0 +1,7 @@
+Simulation
+- 4 worlds, 5 reps = 20 datasets
+- 20 pretrainings (each dataset)
+- 60 VAE fits (20 datasets x 3 decoders)
+- GMM clustering, each with K = 1-5
+
+=> take best decoder

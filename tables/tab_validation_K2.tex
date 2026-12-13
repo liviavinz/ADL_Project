@@ -1,0 +1,30 @@
+% Admission / onset characteristics by VAE subtype, K = 2 (make_validation_table.R).
+% Pairs column dropped (one pair at K = 2).
+\begin{table}[ht]
+\centering
+\small
+\caption{Admission and onset characteristics by VAE subtype: the 7 single-value characteristics
+that differed (of 12 tested; Wald test, Holm across the 12). Mean or \% with 95\% CI;
+each patient in its $k$-means cluster with certainty. Rows ordered by the standardised difference (SMD).}
+\label{tab:validation_K2}
+\begin{tabular}{lrrrr}
+\toprule
+ & \makecell[r]{Low\\burden} & \makecell[r]{High\\burden} & Holm $p$ & SMD \\
+\midrule
+SAPS II at admission$^a$ & 47.9 {\scriptsize (46.8, 49.0)} & 55.8 {\scriptsize (54.7, 57.0)} & $<$0.001 & 0.48 \\
+Age, years & 60.6 {\scriptsize (59.8, 61.4)} & 65.8 {\scriptsize (65.1, 66.5)} & $<$0.001 & 0.35 \\
+SOFA at admission$^a$ & 8.4 {\scriptsize (8.2, 8.7)} & 9.3 {\scriptsize (9.0, 9.6)} & $<$0.001 & 0.23 \\
+Ventilated at first delirium, \%$^a$ & 15 {\scriptsize (12, 17)} & 23 {\scriptsize (20, 26)} & $<$0.001 & 0.21 \\
+Pre-existing dementia, \% & 1 {\scriptsize (1, 2)} & 4 {\scriptsize (3, 5)} & $<$0.001 & 0.19 \\
+Planned admission, \%$^a$ & 27 {\scriptsize (24, 31)} & 21 {\scriptsize (18, 23)} & 0.007 & 0.16 \\
+Admitted from July 2021, \% & 56 {\scriptsize (54, 59)} & 51 {\scriptsize (49, 54)} & 0.028 & 0.10 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{\linewidth}\footnotesize
+$^a$ Recorded from July 2021 only ($n \approx 1{,}600$).
+Also differed (several categories): admission category and main diagnosis (ICD-10 chapter), both Holm $p < 0.001$.
+Did not differ: sex, days from ICU admission to first delirium, ventilation started before the first delirium (Holm $p = 1.0$).
+\end{minipage}
+\end{table}

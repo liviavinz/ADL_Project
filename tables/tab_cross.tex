@@ -1,0 +1,23 @@
+% VAE K = 2 x shared HMM K = 4, crude (cross_f05_K2xK4.csv; most likely subtype of each model)
+\begin{table}[ht]
+\centering
+\small
+\caption{VAE subtypes ($K = 2$) crossed with the HMM course subtypes ($K = 4$), most likely
+subtype of each model, all periods, crude. Cells: patients; delirium coded at discharge (ICD
+F05, patients with a diagnosis record); death within 90 days after the ICU (ICU survivors).}
+\label{tab:cross}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{VAE low burden} & \multicolumn{3}{c}{VAE high burden} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+HMM subtype & $n$ & F05, \% & 90-day death, \% & $n$ & F05, \% & 90-day death, \% \\
+\midrule
+Persistent        & 150   & 76 & 6  & 557   & 78 & 17 \\
+Coma-alternating  & 724   & 44 & 11 & 322   & 57 & 24 \\
+Resolving         & 480   & 59 & 7  & 170   & 81 & 19 \\
+Relapsing         & 80    & 65 & 8  & 541   & 72 & 20 \\
+\midrule
+All               & 1,434 & 54 & 9  & 1,590 & 72 & 19 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,41 @@
+% Simulation, selection datasets (reps 1-5, 5 per world = 20 datasets), transformer encoder.
+% Summarised from the selection results (selection_steps.csv)
+\begin{table}[ht]
+\centering
+\small
+\caption{Simulation, selection datasets (replicates 1--5; 5 datasets in each of the 4
+worlds), transformer encoder. Correct $K$: datasets (of 20) in which the true number of
+subtypes was chosen, and of these in the world without subtypes (of 5). ARI: mean at the
+true $K$ over the three worlds with subtypes. Phases 1 and 2 with $k$-means; chosen
+setting in bold.}
+\label{tab:selection}
+\begin{tabular}{llccc}
+\toprule
+Phase & Setting & Correct $K$ & of which null & ARI \\
+\midrule
+1 Decoder            & MLP, $k = 8$, $\beta = 1$          & 6 & 3 & 0.235 \\
+\quad ($k = 8$, $\beta = 1$) & Transformer, $k = 8$, $\beta = 1$ & 7 & 2 & 0.240 \\
+                     & \textbf{AR, $k = 8$, $\beta = 1$}  & \textbf{8} & \textbf{3} & \textbf{0.261} \\
+\midrule
+2 $k \times \beta$   & AR, $k = 4$, $\beta = 0.5$  & 5 & 1 & 0.224 \\
+\quad (AR decoder)   & AR, $k = 4$, $\beta = 1$    & 7 & 2 & 0.270 \\
+                     & AR, $k = 4$, $\beta = 2$    & 5 & 5 & 0.237 \\
+                     & AR, $k = 8$, $\beta = 0.5$  & 5 & 1 & 0.215 \\
+                     & \textbf{AR, $k = 8$, $\beta = 1$} & \textbf{8} & \textbf{3} & \textbf{0.261} \\
+                     & AR, $k = 8$, $\beta = 2$    & 5 & 5 & 0.233 \\
+                     & AR, $k = 16$, $\beta = 0.5$ & 4 & 0 & 0.222 \\
+                     & AR, $k = 16$, $\beta = 1$   & 9 & 3 & 0.242 \\
+                     & AR, $k = 16$, $\beta = 2$   & 5 & 5 & 0.234 \\
+\midrule
+3 Clusterer          & \textbf{$k$-means, gap statistic} & \textbf{66 / 220} & \textbf{30 / 55} & \textbf{0.238} \\
+\quad (all 11 settings) & Gaussian mixture (BIC)     & 17 / 220 & 0 / 55 & 0.204 \\
+                     & Dirichlet-process mixture   & 15 / 220 & 0 / 55 & 0.189 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{\linewidth}\footnotesize
+The Gaussian mixtures chose $K = 5$ in 73\,\% and 80\,\% of the datasets ($k$-means:
+3\,\%). Shared HMM on the same 20 datasets: correct $K$ 6/20, ARI 0.34.
+\end{minipage}
+\end{table}

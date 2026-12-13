@@ -1,0 +1,8 @@
+"var","kind","n","pairs","smd_max","smd_pair","events","p","ok","est_s1","est_s2","lo_s1","lo_s2","hi_s1","hi_s2","block","label","p_raw"
+"icu_death","pct_crude",3024,"1-2",0.3124,"1-2",302,2.362e-18,TRUE,5,14.06,3.769,12.28,6.198,15.77,"icu","ICU death, \%",2.362e-18
+"los_icu_days_surv","gmean",2722,"1-2",0.2375,"1-2",NA,6.015e-10,TRUE,8.972,11.43,8.434,10.91,9.495,12.02,"icu","ICU length of stay, ICU survivors, days$^{L}$",6.015e-10
+"death_90d_post_icu","pct_adj",1388,"1-2",0.2616,"1-2",209,3.289e-06,TRUE,10.25,19.48,8.184,16.91,12.77,22.8,"post","Death within 90 days (primary)",3.289e-06
+"death_1y_post_icu","pct_adj",1230,"--",0.09593,"1-2",286,0.09641,TRUE,21.16,25.21,18.18,22.13,24.7,28.85,"post","Death within 1 year$^{Y}$",0.09641
+"delirium_icd","pct_adj",1528,"1-2",0.3636,"1-2",1002,4.372e-11,TRUE,56.86,73.88,53.19,70.39,60.49,76.72,"post","Delirium coded at discharge (ICD F05)$^{F}$",1.457e-11
+"left_at_icu","pct_adj",1324,"1-2",0.4565,"1-2",348,5.02e-14,TRUE,16.76,36.42,14.23,32.73,19.77,40.34,"post","Left hospital at ICU discharge, \%$^{H}$",1.255e-14
+"los_ward","gmean",976,"1-2",0.1488,"1-2",NA,0.04655,TRUE,10.67,11.92,10.11,11.07,11.26,12.92,"post","\quad otherwise: days in hospital after the ICU$^{W}$",0.02327

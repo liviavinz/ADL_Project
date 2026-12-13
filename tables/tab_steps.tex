@@ -1,0 +1,25 @@
+% Overview of the three steps and where they were run
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\caption{The three steps of the pipeline, each run with the transformer and with the
+BiLSTM encoder, and where they were run.}
+\label{tab:steps}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.7cm}}
+\toprule
+ & \textbf{1 Pretraining} & \textbf{2 VAE training} & \textbf{3 Clustering} \\
+\midrule
+Task & fill in masked bins & compress each course into $z$ and reconstruct it & group patients in the latent space \\
+Input & tokens, 20\,\% of bins masked & tokens, nothing masked & $\mu$ of every patient \\
+Model & embedding + encoder + two linear heads & pretrained embedding + encoder, pooling, $\mu, \sigma$, decoder & $k$-means, $K = 1$--5 \\
+Loss / rule & CE + BCE on masked bins & reconstruction + $\beta \cdot$ KL & gap statistic (1-SE rule) \\
+Kept & embedding + encoder & $\mu$ per patient & subtype per patient \\
+\midrule
+\multicolumn{4}{l}{\textit{Where it was run}} \\
+Simulated (Sec.~\ref{sec:sim}) & \multicolumn{3}{>{\raggedright\arraybackslash}p{11.3cm}}{all three steps on each of 40 datasets (4 worlds $\times$ 10, 3,024 patients each): replicates 1--5 to choose decoder, $k$, $\beta$ and clusterer (transformer only), replicates 6--10 to test against the HMM (both encoders)} \\
+\addlinespace
+Real (Sec.~\ref{sec:real}) & \multicolumn{3}{>{\raggedright\arraybackslash}p{11.3cm}}{all three steps on the 3,024 patients with the chosen setting: one reference run per encoder (seed 1), plus five further transformer runs to check robustness} \\
+\bottomrule
+\end{tabular}
+\end{table}

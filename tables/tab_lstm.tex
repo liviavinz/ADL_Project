@@ -1,0 +1,28 @@
+% Real data: transformer vs BiLSTM VAE (DL_pretraining_04Dec.md, robust_summary.csv)
+\begin{table}[ht]
+\centering
+\small
+\caption{Real data: VAE with the transformer and with the LSTM encoder, everything else
+identical (reference runs, seed 1).}
+\label{tab:lstm}
+\begin{tabular}{lcc}
+\toprule
+ & Transformer & LSTM \\
+\midrule
+Best epoch (VAE)                   & 30      & 42 \\
+Validation loss per patient        & 60.20   & 60.53 \\
+Active latent dimensions (of 8)    & 6       & 4 \\
+$K$ chosen (gap statistic)         & 2       & 2 \\
+$K = 2$ group sizes, \%            & 53 / 47 & 55 / 45 \\
+Agreement of the two partitions, ARI ($K = 2$ / $K = 3$) & \multicolumn{2}{c}{0.79 / 0.70} \\
+Agreement with HMM shared $K = 4$, ARI & 0.14 & 0.13 \\
+90-day death after the ICU, low / high burden, \%$^a$ & 10 / 20 & 10 / 19 \\
+Delirium coded (ICD F05), low / high burden, \%$^a$ & 57 / 75 & 57 / 74 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{\linewidth}\footnotesize
+$^a$ Adjusted, as in Table~\ref{tab:outcome_K2}; $p < 0.001$ for both encoders.
+\end{minipage}
+\end{table}

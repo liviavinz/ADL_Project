@@ -1,0 +1,26 @@
+% Robustness of the real-data VAE (robust_summary.csv, run_robust.sh)
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Robustness of the real-data VAE (autoregressive decoder, $k = 8$, $\beta = 1$).
+Seeds 2--5: new VAE initialisation from the same pretrained encoder; pretrain seed 2: new
+split, masks and initialisation of the pretraining as well. $K$: chosen by the gap
+statistic (1-SE rule). ARI of the $K = 2$ and $K = 3$ partitions against the reference run.}
+\label{tab:robust}
+\begin{tabular}{lcccccc}
+\toprule
+Run & Encoder & $K$ (gap) & Active dims & Val.\ loss & $K{=}2$ sizes, \% & ARI $K{=}2$ / $K{=}3$ \\
+\midrule
+Reference        & Transformer & 2 & 6 & 60.20 & 53 / 47 & 1 / 1 \\
+VAE seed 2       & Transformer & 2 & 6 & 60.14 & 54 / 46 & 0.84 / 0.75 \\
+VAE seed 3       & Transformer & 3 & 6 & 60.26 & 52 / 48 & 0.87 / 0.81 \\
+VAE seed 4       & Transformer & 3 & 6 & 60.19 & 53 / 47 & 0.80 / 0.76 \\
+VAE seed 5       & Transformer & 3 & 6 & 60.33 & 54 / 46 & 0.82 / 0.83 \\
+Pretrain seed 2  & Transformer & 3 & 8 & 59.92 & 52 / 48 & 0.75 / 0.69 \\
+LSTM encoder & LSTM        & 2 & 4 & 60.53 & 55 / 45 & 0.79 / 0.70 \\
+\midrule
+\multicolumn{6}{l}{All 21 pairs of the 7 runs: mean (minimum) ARI} & 0.82 (0.75) / 0.74 (0.65) \\
+\bottomrule
+\end{tabular}
+\end{table}

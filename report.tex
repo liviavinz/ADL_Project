@@ -1,0 +1,530 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,makecell,array}
+\usepackage{caption}
+\usepackage[round,authoryear]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,shapes.geometric,calc,decorations.pathreplacing,patterns}
+\usepackage[colorinlistoftodos,textsize=footnotesize]{todonotes}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+% Figure that compiles even before the file is copied in from the hospital machine
+\newcommand{\figfile}[2]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=#2]{#1}}%
+  {\fbox{\parbox[c][4cm][c]{#2}{\centering\small missing: \texttt{figures/\detokenize{#1}}}}}}
+
+\title{Course Subtypes of ICU delirium:\\
+Unsupervised clustering with VAE\\[4pt]
+\large Advanced Deep Learning -- Project Report}
+\author{Livia Vinzens}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+%=========================================================================
+\section{Background and goal}
+\label{sec:background}
+%=========================================================================
+Delirium is an acute, fluctuating disturbance of attention and awareness. It affects about
+a third of ICU patients and is associated with longer stays, higher mortality and
+long-term cognitive impairment \citep{wilson_delirium_2020}. Because patients differ in
+causes, symptoms and course, several authors argue that delirium should be split into
+subtypes, which could be the basis for targeted treatment
+\citep{bowman_phenotypes_2021,bowman_advancing_2023}.
+
+My master's thesis looks for such subtypes in the course of ICU delirium. An earlier study
+found course subtypes that differed in the severity and duration of delirium
+\citep{lindroth_trajectories_2025}, but it used a summed severity score, which hides which
+symptoms occur, and it did not account for medication, although sedatives change the
+recorded course. 
+The thesis therefore models the 8-hourly measured course of the single ICDSC items
+and the RASS with a mixture hidden Markov model (HMM) that accounts for medication and for
+an airway that prevents speech. Patients move between four hidden states and coma, and the
+subtypes differ in their transition probabilities. The model finds four course patterns
+(persistent, coma-alternating, resolving, relapsing). It assumes a first-order Markov
+course, the same symptom profile per state in every subtype, and a fixed number of states.
+
+\paragraph{Goal.} This project asked whether a neural network without these assumptions finds
+course subtypes, and whether they agree with the HMM. I used a variational autoencoder, which compresses each patient's course into a
+low-dimensional latent distribution without needing labels, and clustered the patients in
+that latent space. The encoder of the VAE was pretrained by
+predicting masked bins of the course. To test whether
+self-attention matters for these short courses, every step was run with two encoders of
+the same size: a transformer and a bidirectional LSTM. Because the real data have no
+subtype labels, the pipeline was first selected and tested in a simulation study and then applied to the real data. 
+
+%=========================================================================
+\section{Data}
+\label{sec:data}
+%=========================================================================
+The cohort comprised 3,024 adult patients of the ICU of the University Hospital Zurich
+(2019--2024) with at least one ICDSC score of 4 or more and at least three assessed bins
+after the first delirium. Patients with a primary central neurological diagnosis or with
+substance-withdrawal delirium were excluded. The data are routine clinical records and
+cannot be shared; the repository contains code only.
+
+Each course was put on a grid of 8-hour bins (one nursing shift), from the first delirium
+bin for at most six weeks (bins 1--126; median 19 per patient).
+The model data were a long table with one row per patient and bin, holding:
+\begin{itemize}\itemsep0pt
+  \item consciousness: coma, one of 7 RASS groups, or no RASS (empty bin);
+  \item ICDSC items 2--8 (inattention, disorientation, hallucination, psychomotor change,
+        inappropriate speech or mood, sleep--wake disturbance, fluctuation): 0, 1 or
+        missing;
+  \item exposure to 5 medication classes (sedatives, opioids, benzodiazepines,
+        antipsychotics, $\alpha_2$-agonists): $x = S/(1+S) \in [0, 1)$, where $S$ is the
+        weight-adjusted amount in the body in typical amounts, so that one typical amount
+        gives half the maximal effect;
+  \item airway preventing speech (0/1).
+\end{itemize}
+Of all bins, 44.7\,\% held an assessment of an arousable patient, 9.9\,\% coma, and
+45.5\,\% no assessment. Empty bins were kept, because the gaps between assessments are
+part of the course.
+
+%=========================================================================
+\section{Tokenization and embedding}
+\label{sec:token}
+%=========================================================================
+\paragraph{One bin, one token.} Each bin was one token of the sequence, so a patient was
+a sequence of $L_i \leq 126$ tokens. A token had several fields, which were mapped once,
+before training, to indices into small vocabularies (Table~\ref{tab:token}). Items of coma
+and empty bins were coded \emph{not applicable}, and a missing item in an assessed bin
+\emph{not assessable}. Two reserved entries, \texttt{<pad>} and \texttt{<mask>}, were never
+produced by this step; they were written into the batches later (padding, masking).
+
+\begin{table}[ht]
+\centering\small
+\caption{Fields of one token (one 8-hour bin) and their embedding.}
+\label{tab:token}
+\begin{tabular}{lll}
+\toprule
+Field & Vocabulary / values & Embedding \\
+\midrule
+Consciousness & coma, 7 RASS groups, no RASS (+ pad, mask) & table, $11 \times 64$ \\
+ICDSC items 2--8 & \makecell[l]{absent, present, not assessable,\\not applicable (+ pad, mask)} & \makecell[l]{own table per item,\\$7 \times 6 \times 64$} \\
+Airway & 0, 1 & table, $2 \times 64$ \\
+Medication (5) & $x \in [0, 1)$ & linear layer, $5 \to 64$ \\
+Bin (position) & 1--126 & table, $127 \times 64$ \\
+Shift of the day & 1--3 & table, $4 \times 64$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Batches.} A batch held 32 patients. To limit padding, the patients were
+shuffled in every epoch, cut into pools of 512, sorted by length within each pool and cut
+into batches; the order of the batches was shuffled again. Each batch was padded to its
+longest patient with \texttt{<pad>} and a mask marking the real bins, giving a tensor of
+$32 \times L_{\max}$ tokens. Bucketing reduced padding from 74\,\% to about 10\,\% of the
+positions, while the composition of the batches still changed from epoch to epoch.
+
+\paragraph{Embedding.} The first layer of the model turned each token into one vector of
+size $d = 64$ followed by layer normalisation; padded positions were set to zero. Both encoders (Section~\ref{sec:enc}) used the same tokens and embedding.
+
+
+%=========================================================================
+\section{Model and training}
+\label{sec:pretrain}
+%=========================================================================
+
+\subsection{Overview}
+Every dataset, simulated and real, went through the same three steps
+(Table~\ref{tab:steps}): (1) masked pretraining of the encoder
+(Figure~\ref{fig:pretrain}), (2) training of a VAE whose encoder is the pretrained one,
+and (3) clustering of the latent space (Figure~\ref{fig:pipeline}). Each step was run once
+with a transformer encoder and once with a bidirectional LSTM encoder; everything else was
+identical.
+
+\input{tables/tab_steps.tex}
+
+\subsection{Encoders}
+\label{sec:enc}
+Both encoders take the embedded bins of a batch ($32 \times L_{\max} \times 64$) and return
+one vector per bin of the same size, in which each bin carries information from the whole
+course; padded bins are ignored. Both read the course in both directions, so that a bin
+sees the bins before and after it. They differ only in how information moves between bins,
+which is the question of the comparison: does self-attention matter for courses of this
+length? Their sizes were defaults, matched in parameter count, and not
+tuned.
+
+\paragraph{Transformer.} Four encoder layers with $d = 64$.
+Each layer has self-attention with 4 heads ($64/4 = 16$ dimensions per head), in which
+every bin attends directly to every other bin of the same patient, followed by a
+feed-forward network ($64 \to 128 \to 64$, ReLU) that transforms each bin on its own; both
+parts have layer normalisation before them, a residual connection around them, and dropout
+0.1. The attention has no causal mask. 
+
+\paragraph{BiLSTM.} A bidirectional LSTM with 2 layers and 56
+hidden units per direction. One direction reads the course forward, the other backward,
+and information passes from bin to bin instead of directly. At each bin the two directions
+($2 \times 56$) are projected back to 64 and added to the input (residual), so the output
+has the same shape as the transformer's. 
+
+\subsection{Masked pretraining}
+Following BERT, each encoder was first trained to fill in hidden
+bins (Figure~\ref{fig:pretrain}). In each batch, 20\,\% of the observed bins of each
+patient were replaced by the \texttt{<mask>} token, in spans of 1--3 bins, because neighbouring bins are strongly correlated and single
+masked bins could be copied from their neighbours. The whole outcome assessment (consciousness and
+items 2--8) was masked; medication, airway, position and shift stayed visible. Two linear
+heads on the encoder output predicted the hidden values: consciousness ($64 \to 8$: coma
+and 7 RASS groups, softmax, cross-entropy) and items 2--8 ($64 \to 7$, one sigmoid per
+item, binary cross-entropy). The loss was computed only on masked fields with a real
+value. Masked prediction is a training task, not part of the transformer:
+any encoder that reads the whole course can learn it; each encoder was pretrained
+separately, with its own weights.
+Training used 90\,/\,10\,\% of the patients for training\,/\,validation and AdamW with the PyTorch defaults (learning rate $10^{-3}$, weight
+decay 0.01), a linear warm-up over the first 5\,\% of steps and then cosine decay, as is
+usual for transformer pretraining. Training ran for at most 100 epochs, with early stopping
+after 10 epochs without improvement. The validation masks were drawn once and kept fixed,
+so that the validation loss was comparable between epochs. These settings were not tuned.
+
+\input{fig_pretrain.tex}
+
+
+\subsection{VAE}
+The pretrained embedding and encoder became the encoder of a VAE and were fine-tuned with a smaller learning rate ($10^{-4}$),
+without masking.
+
+\paragraph{Encoder side.} Attention pooling reduced the bin vectors of a patient to one
+vector: each bin got a score $q^\top h_t$ with a learned vector $q$ (initialised at zero, so
+that training starts from the plain mean), a softmax over the patient's real bins turned
+the scores into weights, and the weighted mean gave one 64-dimensional vector per patient.
+Two linear layers ($64 \to k$) gave the mean $\mu$ and the log-variance $\log\sigma^2$ of
+the patient's latent distribution $q(z \mid x) = N(\mu, \sigma^2)$. During training $z$ was
+sampled as $z = \mu + \sigma \varepsilon$, $\varepsilon \sim N(0, I)$ (reparameterisation),
+so that gradients pass through $\mu$ and $\sigma$; for clustering, $\mu$ itself was used.
+
+\paragraph{Decoder side.} The decoder predicted the consciousness class and the items of
+every observed bin (coma, RASS only or assessed; empty bins were not targets). Besides $z$,
+it received for each bin its time (sine/cosine features of the bin number), the medication
+exposures and the airway, but never the outcomes. $z$ therefore only had to carry what
+time and medication did not explain: the subtypes describe the course of delirium given
+the medication. Three decoders were available: an MLP (bins independent given $z$, a non-autoregressive transformer (attention between the
+bins; the only decoder with attention), and an autoregressive (AR) MLP that also receives
+the consciousness and items of the last observed bin before $t$ and the gap to it. In the AR decoder the previous outcome was replaced by a
+learned ``unknown'' vector in 30\,\% of bins during training, so that the decoder could not
+simply copy the last bin and had to use $z$. The simulation study chose the AR decoder
+(two layers of 128 units, GELU, linear output heads) with $k = 8$ and $\beta = 1$.
+
+\paragraph{Loss.} The VAE minimises the usual negative evidence lower bound, a
+reconstruction term plus the Kullback--Leibler divergence of $q(z \mid x)$ from the prior
+$N(0, I)$:
+\[
+\mathcal{L} = \underbrace{\sum_{t\ \text{observed}} \bigl[\mathrm{CE}_t + \mathrm{BCE}_t\bigr]}_{\text{reconstruction}}
+ + \beta\, w\, \underbrace{D_{\mathrm{KL}}\bigl(q(z \mid x) \,\|\, N(0, I)\bigr)}_{\text{regularisation}}.
+\]
+The reconstruction term is $-\log p(x \mid z)$ for these data: the cross-entropy of the
+consciousness class (8 classes) plus the binary cross-entropy of each assessed item,
+summed over the observed bins. The loss is averaged over the patients of a batch.
+
+The reconstruction term rewards a $z$ that describes the patient's course. The KL term
+pulls each patient's distribution towards the standard normal, which keeps the latent
+space compact and smooth, so that nearby $\mu$ mean similar courses. $\beta$ sets the
+balance between the two: latent dimensions that the decoder
+does not need collapse to the prior (KL near 0) and carry no information. The weight $w$
+was increased linearly from 0 to 1 over the first 20 epochs, so that the model first
+learns to use $z$ before the KL term pulls it towards the prior (against posterior
+collapse; \citealp{bowman_generating_2016}). After the annealing, with $\beta = 1$, the
+loss is the standard VAE objective. Early stopping (patience 15) started only after the
+annealing. The annealing schedule was not tuned. Because the reconstruction is summed over
+bins, longer courses weigh more.
+
+
+\input{fig_pipeline}
+
+
+\subsection{Clustering}
+Patients were clustered on the active dimensions of $\mu$ (mean KL $> 0.01$) for
+$K = 1, \dots, 5$. Three clusterers were available: a Gaussian mixture (BIC), a
+Dirichlet-process Gaussian mixture, and $k$-means with the gap statistic and the 1-SE rule
+\citep{tibshirani_gap_2001}; the simulation study chose $k$-means. Unlike in the HMM, $K$
+is therefore not part of the model but chosen in a separate step.
+
+
+
+%=========================================================================
+\section{Simulation study}
+\label{sec:sim}
+%=========================================================================
+\subsection{Design}
+Real patients have no subtype labels, so the model options and
+hyperparameters cannot be chosen by how well the subtypes are recovered on the real data.
+I therefore used the simulated worlds of the thesis, in which the true subtypes are known,
+as a labelled substitute: the options were chosen on a first set of datasets (selection,
+replicates 1--5, the role of a validation set) and the chosen setting was then tested on
+new datasets (confirmation, replicates 6--10, the role of a test set). Tuned in this way
+were the decoder, the latent size $k$, the KL weight $\beta$ and the clustering method.
+The encoder sizes and the optimiser settings were not tuned (Section~\ref{sec:pretrain}).
+
+Four worlds were generated from fitted mixture HMMs with the size and
+observation pattern of the real data ($n = 3{,}024$, six weeks): no subtypes ($K = 1$),
+two ($K = 2$), three and four subtypes ($K = 3, 4$; course patterns after \citet{lindroth_delirium_2020}:
+severe-nonrecovers, severe-slow, severe-rapid and mild-accelerating). Each dataset was exported in the
+real token format, and the whole pipeline, including pretraining, was rerun on every
+dataset.
+
+\subsection{Choosing the setting (replicates 1--5)}
+Choices were made on five datasets per world, all with the transformer encoder (the LSTM encoder later used the chosen
+setting without retuning), in three
+phases (Table~\ref{tab:selection}). Each run produced the clusterings of all three
+clusterers, so phase 3 compares them over all settings.
+
+\emph{Phase 1, decoder.} With $k = 8$ and $\beta = 1$, the AR decoder found the true $K$
+most often and had the highest ARI; the transformer decoder, the only one with attention,
+was not better than the plain MLP.
+
+\emph{Phase 2, $k$ and $\beta$.} For the AR decoder, $k$ is the number of latent
+dimensions available and $\beta$ the price of using one. How many dimensions the model
+actually used (active) depended on $\beta$, not on $k$: about 1.4 at $\beta = 2$, 2.7 at
+$\beta = 1$ and 4 at $\beta = 0.5$, at every $k$; additional dimensions simply stayed at
+the prior. The number of active dimensions in turn decided the result
+(Table~\ref{tab:selection}): with $\beta = 2$ the latent space was too small to separate
+subtypes, with $\beta = 0.5$ it also carried noise and produced false subtypes in the
+world without subtypes, and $\beta = 1$ found the true $K$ most often at every $k$.
+
+\emph{Phase 3, clusterer.} The Gaussian mixtures chose the largest $K$ (5) in three of four
+datasets, also in the world without subtypes, and almost never the true $K$; $k$-means with
+the gap statistic was far better.
+
+\input{tables/tab_selection}
+
+
+\subsection{Test on new datasets (replicates 6--10)}
+The selected setting was run once on five new datasets per world, with both
+encoders, and compared with the
+shared mixture HMM of the thesis (4 arousable states + coma, $K$ by BIC with every subtype
+$\geq 5\,\%$). Agreement with the true subtypes was measured by the adjusted Rand index
+(ARI; the agreement between two partitions corrected for chance, $1$ for identical partitions, $0$ at chance; \citealp{hubert_ari_1985}); the benchmark ARI is that of the true model, the ceiling
+the data allow.
+
+On the confirmation datasets, the VAE found the true $K$ as often as the HMM in the worlds
+with zero and three subtypes, but never in the worlds with two and four
+(Table~\ref{tab:sim}): 8 of 20 in total versus 13 of 20 for the HMM. The LSTM encoder,
+run on the same datasets, gave the same 8 of 20 and a slightly higher ARI (0.27; $+0.016$ on
+average, unpaired), although the setting had been chosen for the transformer. So neither
+attention in the encoder nor attention in the decoder (phase 1) helped for courses of this
+length, and the gap to the HMM is not a question of the encoder. Pooled over all ten
+replicates, the VAE was correct in 16 of 40 datasets and the HMM in 19 of 40. The VAE
+assigned patients clearly worse: ARI 0.26 versus 0.33 for the HMM, i.e.\ about 70\,\% of
+the benchmark versus 90\,\% for the HMM. This gap was the same in the selection and the
+confirmation halves. The low benchmark (0.36--0.37) shows that a single course carries
+little information about its subtype.
+
+\input{tables/tab_sim}
+
+
+%=========================================================================
+\section{Real data}
+\label{sec:real}
+%=========================================================================
+The selected setting (AR decoder, $k = 8$, $\beta = 1$, $k$-means) was run on the 3,024
+patients with seed 1, once with each encoder. These reference runs were fixed in advance:
+they were trained and analysed first, before any further seed was run. The transformer
+run is the primary result; the LSTM run is reported beside it. The further runs of the
+robustness check (Section~\ref{sec:robust}) were not used to choose a result.
+
+For the comparison with the HMM I used the primary fit of the thesis: the shared mixture
+HMM with $K = 4$ (the BIC elbow; the pre-specified rule of the thesis chose $K = 1$), the
+best of 11 random starts by log-likelihood. Each patient was given the HMM subtype with
+the highest posterior probability for the cross-table and the ARI; the HMM outcome results
+are those of the thesis, weighted by the posterior probabilities.
+
+\subsection{Training}
+\paragraph{Pretraining.} Both encoders learned the masked bins well beyond two baselines,
+the marginal frequencies (no information about the patient) and copying the last observed
+bin (no change) (Table~\ref{tab:pretrain}, Figure~\ref{fig:curves}): consciousness
+accuracy 0.51 (transformer) and 0.53 (LSTM) versus 0.42 for copying the last bin and 0.27
+for the marginal frequencies, and item AUROC 0.84 and 0.85 versus 0.70 for the marginal
+frequencies. Validation loss levelled off after about 30 epochs while the training loss
+kept falling slightly; early stopping ended training at the best validation epoch (42 and
+49).
+
+\input{tables/tab_pretrain}
+
+\begin{figure}[ht]
+\centering
+\textbf{(a) Transformer}\\[2pt]
+\includegraphics[width=\linewidth]{pre_transf_curves.png}\\[6pt]
+\textbf{(b) LSTM}\\[2pt]
+\includegraphics[width=\linewidth]{pretrain_lstm_curves.png}
+\caption{Masked pretraining on the real data, (a) transformer and (b) LSTM. Left: loss on
+the masked bins per epoch (training and validation; dashed: marginal baseline; dotted:
+best epoch). Middle: consciousness accuracy on the validation masks (dashed: copying the
+last observed bin; dotted: marginal). Right: item AUROC on the validation masks (dotted:
+marginal).}
+\label{fig:curves}
+\end{figure}
+
+
+
+\paragraph{VAE training.} The transformer VAE reached its best validation loss at epoch 30
+(60.2 per patient: reconstruction 57.6, KL 2.6; Figure~\ref{fig:vaecurves}); the LSTM VAE
+behaved alike (best epoch 42, loss 60.5). The decoder used $z$, so there was no posterior
+collapse: replacing a patient's $z$ by another patient's raised the reconstruction loss by
+19, and setting $z = 0$ by 10. Six of the 8 latent dimensions were active (LSTM: 4), more
+than the 2--3 in the simulation, which suggests that the real courses vary in more ways
+than the simulated worlds. The validation loss lies below the training loss from the first
+epoch because two parts of training are switched off in evaluation: the hidden previous
+outcome and the sampling of $z$. In pretraining, where neither exists, the two losses
+coincide (Figure~\ref{fig:curves}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{fig_vae_curves.png}
+\caption{VAE training on the real data, transformer (left) and LSTM (right):
+reconstruction loss per patient on the training and validation patients. Dotted line: end
+of the KL annealing (epoch 20), after which early stopping started; dot: best epoch.}
+\label{fig:vaecurves}
+\end{figure}
+
+\subsection{Number of subtypes and robustness}
+\label{sec:robust}
+The gap statistic chose $K = 2$ with both encoders. The gap rose clearly from $K = 1$ to 2 and was flat after that
+(transformer 1.23, 1.28, 1.29, 1.27, 1.27 for $K = 1$--5), so the latent space holds a
+two-way split but no sharply separated groups.
+
+\paragraph{Robustness.} To check robustness, the VAE was retrained with four more seeds from
+the same pretrained encoder, and once more after a second pretraining with a new split,
+new masks and a new initialisation; the LSTM reference run was
+added as a seventh run. Across these 7 runs (Table~\ref{tab:robust}), the two-group partition
+reproduced well: pairwise ARI
+0.82 on average (minimum 0.75), with the same group sizes (52--55\,\% / 45--48\,\%). The
+number of groups did not reproduce: the 1-SE rule chose $K = 2$ in 3 of 7 runs and
+$K = 3$ in 4, as expected from the flat gap curve. The three-group partition was less
+stable (mean ARI 0.74). $K = 2$ remains the primary solution: it was chosen by the
+pre-set rule in the reference run, which was fixed before the other runs existed, and it
+is the stable part of the structure. Choosing among the runs by their result, for example
+the run with the lowest validation loss (59.92, which chose $K = 3$), was avoided; the
+differences in loss between runs (59.9--60.5) are too small to mean anything for the
+clustering.
+
+\input{tables/tab_robust}
+
+
+\paragraph{Transformer vs LSTM.} The two encoders produced nearly the same two subtypes
+(Table~\ref{tab:lstm}): ARI 0.79, with 97\,\% and 93\,\% of the patients of each
+transformer subtype in the matching LSTM subtype. The LSTM used fewer latent dimensions
+(4 vs 6). Its two groups described the same split: low burden (45\,\%; median 14 bins,
+33\,\% delirium-like assessments, 2.5 positive items) and high burden (55\,\%; 23 bins,
+64\,\%, 4.0 items), with the same RASS and medication. Its agreement with the HMM was the
+same as the transformer's (ARI 0.13 with the shared $K = 4$; persistent 81\,\% and relapsing
+89\,\% in the high-burden group, coma-alternating 66\,\% and resolving 72\,\% in the
+low-burden group), so the nesting described below does not depend on the encoder.
+
+\input{tables/tab_lstm}
+
+\subsection{The two subtypes}
+In the transformer run, the groups differed in delirium burden, not in sedation. The low-burden group (47\,\%) had shorter courses (median 14 bins), 0.3 days of
+coma and 0.9 days with a delirium-like assessment ($\geq 4$ positive items) in the first
+week, and 34\,\% delirium-like assessments. The high-burden group (53\,\%) had 25 bins,
+0.7 and 1.7 days, and 64\,\%. RASS, medication and the share of empty bins were similar.
+High-burden patients were older and sicker at admission (Table~\ref{tab:validation_K2}:
+SAPS II 56 vs 48, SMD 0.48; age 66 vs 61, SMD 0.35), but sex and the time to the first
+delirium did not differ.
+
+\input{tables/tab_validation_K2}
+
+\paragraph{Agreement with the HMM.} The VAE subtypes were nested in the HMM course
+subtypes (Figure~\ref{fig:map}, Table~\ref{tab:cross}): 79\,\% of the persistent and
+87\,\% of the relapsing patients were in the high-burden group, and 69\,\% of the
+coma-alternating and 74\,\% of the resolving patients in the low-burden group. Many
+patients are uncertain between HMM subtypes (mean top posterior 0.63--0.72); counting each
+patient by their posterior probabilities instead of their most likely subtype, the pattern
+held but was weaker (66, 81, 65 and 67\,\%; LSTM: 69, 84, 63 and 65\,\%). The VAE split
+thus coarsens the four HMM patterns along one axis, the delirium burden, while the HMM
+adds the type of course. The ARI between the two partitions was low (0.14), as expected
+when each method reaches only 0.26--0.33 against the truth in the simulation.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{fig_vae_hmm_map.png}
+\caption{Latent space of the transformer VAE (first two principal components of the active
+dimensions of $\mu$), coloured by (a) the VAE subtype and (b) the most likely HMM subtype;
+(c) each HMM subtype split between the two VAE subtypes (most likely subtype; $n$ per HMM
+subtype on the right).}
+\label{fig:map}
+\end{figure}
+
+\input{tables/tab_cross}
+
+\subsection{Outcomes}
+The outcomes were analysed with the outcome plan and scripts of the thesis: 90-day
+mortality after the ICU as primary outcome, adjustment for age, sex, SAPS~II, SOFA,
+admission type and ventilation at the first delirium, and Holm correction for the
+secondary outcomes. Outcomes after the ICU are available for patients admitted from July
+2021; they were analysed in ICU survivors with complete covariates ($n = 1{,}388$ for
+90-day mortality). The thesis weights the HMM subtypes by their posterior probabilities
+(BCH; \citealp{bolck_bch_2004,vermunt_bch_2010}); $k$-means gives each patient one cluster
+with certainty, so the VAE subtypes entered with weight 1 and the analysis reduces to
+ordinary regression, whose confidence intervals do not include the uncertainty of the
+cluster assignment. The results below are for the transformer run.
+
+The adjusted 90-day mortality after the ICU (primary outcome) was 10\,\% in the
+low-burden and 20\,\% in the high-burden group ($p < 0.001$;
+Table~\ref{tab:outcome_K2}), whereas the HMM course subtypes were not associated with it
+($p = 0.28$ in the thesis). At one year the difference was smaller (21 vs 26\,\%,
+Holm-corrected $p = 0.06$). The LSTM run gave the same result (90 days: 10 vs 19\,\%,
+$p < 0.001$; Table~\ref{tab:lstm}), so the finding does not depend on the encoder. Within
+every HMM subtype, the crude 90-day mortality of high-burden patients was about two to
+three times that of low-burden patients (Table~\ref{tab:cross}), so the burden axis
+carries prognostic information that the course type does not. Conversely, coded delirium
+(ICD F05) varied with the HMM subtype within each VAE group (lowest in the
+coma-alternating pattern). High-burden patients also had delirium coded more often (57 vs
+75\,\%) and were more often transferred or discharged directly at ICU discharge (18 vs
+36\,\%).
+
+\input{tables/tab_outcome_K2}
+
+
+%=========================================================================
+\section{Problems and further work}
+%=========================================================================
+\begin{itemize}\itemsep1pt
+  \item \textbf{$K$ is not identified.} The gap curve is flat beyond $K = 2$, and runs
+        disagree on 2 versus 3. A mixture prior would put $K$ into the model and give a
+        likelihood to compare: a Gaussian-mixture VAE or VaDE
+        \citep{dilokthanakul_gmvae_2016,jiang_vade_2017}.
+  \item \textbf{Home advantage of the HMM.} All simulated worlds were generated by
+        HMMs, so the comparison favours the HMM. A world from a non-Markov process (e.g.\
+        long memory or symptom profiles that change within a subtype) is needed to see
+        whether the VAE wins where the HMM assumptions fail.
+  \item \textbf{Assignment.} The VAE assigns patients worse than the HMM on HMM data. The
+        encoder is not the reason (the LSTM is no worse); the two-step design (embed, then
+        cluster) is a candidate.
+  \item \textbf{No tuning.} Encoder sizes were defaults; they could be tuned on the
+        masked validation loss. With five datasets per world, differences of a few
+        datasets in correct $K$ are within noise.
+  \item \textbf{Outcomes.} The VAE outcome analysis was run after the thesis outcome
+        analysis, with its plan; it is exploratory. F05 coding is partly circular, since
+        both models use the ICDSC items, and the high-burden group is older and sicker, so
+        residual confounding is possible despite adjustment.
+  \item \textbf{Typical courses with fuzzy boundaries.} Both models find clearly different
+      typical courses, but individual patients overlap between them. In the HMM, many
+      patients are uncertain between subtypes (mean top posterior 0.63--0.72), and the
+      observed courses of different subtypes overlap. In the VAE, the patients formed one
+      cloud that $k$-means cut across its main axis, the gap statistic was flat beyond
+      $K = 2$, and the number of groups did not reproduce; but the standard normal prior
+      itself favours a single cloud, so only a mixture prior
+      \citep{dilokthanakul_gmvae_2016,jiang_vade_2017} could show whether separate groups
+      exist. The subtypes are best read as typical courses with fuzzy boundaries.
+\end{itemize}
+
+\paragraph{Conclusion.} A VAE with a pretrained encoder, chosen and tested in a simulation
+study, found a reproducible low-/high-burden split of ICU delirium courses that is nested
+in the HMM course subtypes and is associated with 90-day mortality. On HMM-generated data
+it did not beat the HMM, and self-attention brought no benefit over an LSTM for courses of
+this length.
+
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

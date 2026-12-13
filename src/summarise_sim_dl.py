@@ -22,7 +22,6 @@ SELECTION RULE (amended 5 Dec after phase 2 - the reason is part of the report):
   over all worlds together follows Checklist_clean_rerun.md ("never by one world"). The winner is then
   rerun on NEW reps (confirmation) and only those numbers are reported.
 Output: sim_dl_reps.csv, sim_dl_summary.csv, sim_dl_selection.csv
-Phase 2 grid figure (k x beta): fig_phase2.py sim_dl_summary.csv
 """
 import argparse
 import json

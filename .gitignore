@@ -7,6 +7,9 @@ venv/
 
 # Training / run outputs (regenerated locally; not shipped)
 runs/
+runs_sim/
+logs/
+test_grid.csv
 
 # LaTeX build output
 build/
@@ -25,6 +28,7 @@ build/
 *.run.xml
 *.bcf
 texput.*
+report/report.pdf        # the committed copy lives at the repo root; this is a local build artifact
 
 # OS / editor
 .DS_Store

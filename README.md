@@ -67,10 +67,10 @@ PYTHONPATH=src python src/train_vae.py --data <grid.csv> --pretrained runs/pre1/
 PYTHONPATH=src python src/cluster_latent.py --run runs/vae_ar --sim_dir sim_vae
 ```
 
-The simulation study was run as a SLURM job array (`scripts/run_sim_dl.sh`, one array task
-per dataset) and summarised with `src/summarise_sim_dl.py`. The script carries usage notes
-in its header and is cluster-specific (paths, the Python environment), so adapt those
-before running elsewhere.
+The simulation study was run on the ZHAW high-performance computing (HPC) cluster as a
+SLURM job array (`scripts/run_sim_dl.sh`, one array task per dataset) and summarised with
+`src/summarise_sim_dl.py`. The script carries usage notes in its header and is
+cluster-specific (paths, the Python environment), so adapt those before running elsewhere.
 
 The real-data analysis (training on the clinical cohort, the robustness seeds, and the
 comparison with the thesis HMM) used the same `src/` pipeline, but its driver and glue

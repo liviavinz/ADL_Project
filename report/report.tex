@@ -328,14 +328,17 @@ little information about its subtype.
 The selected setting (AR decoder, $k = 8$, $\beta = 1$, $k$-means) was run on the 3,024
 patients with seed 1, once with each encoder. These reference runs were fixed in advance:
 they were trained and analysed first, before any further seed was run. The transformer
-run is the primary result; the LSTM run is reported beside it. The further runs of the
+run is the primary result, because the setting was chosen with the transformer; the
+slightly higher ARI of the LSTM in the simulation (0.27 vs 0.26) is within the noise of
+five datasets per world. The LSTM run is reported beside it. The further runs of the
 robustness check (Section~\ref{sec:robust}) were not used to choose a result.
 
 For the comparison with the HMM I used the primary fit of the thesis: the shared mixture
 HMM with $K = 4$ (the BIC elbow; the pre-specified rule of the thesis chose $K = 1$), the
 best of 11 random starts by log-likelihood. Each patient was given the HMM subtype with
-the highest posterior probability for the cross-table and the ARI; the HMM outcome results
-are those of the thesis, weighted by the posterior probabilities.
+the highest posterior probability for the cross-table and the ARI, as for the ARI in the
+thesis; the HMM outcome results are those of the thesis, weighted by the posterior
+probabilities.
 
 \subsection{Training}
 \paragraph{Pretraining.} Both encoders learned the masked bins well beyond two baselines,
@@ -369,12 +372,12 @@ marginal).}
 (60.2 per patient: reconstruction 57.6, KL 2.6; Figure~\ref{fig:vaecurves}); the LSTM VAE
 behaved alike (best epoch 42, loss 60.5). The decoder used $z$, so there was no posterior
 collapse: replacing a patient's $z$ by another patient's raised the reconstruction loss by
-19, and setting $z = 0$ by 10. Six of the 8 latent dimensions were active (LSTM: 4), more
-than the 2--3 in the simulation, which suggests that the real courses vary in more ways
-than the simulated worlds. The validation loss lies below the training loss from the first
-epoch because two parts of training are switched off in evaluation: the hidden previous
-outcome and the sampling of $z$. In pretraining, where neither exists, the two losses
-coincide (Figure~\ref{fig:curves}).
+19 (of 57.6), and setting $z = 0$ by 10. Six of the 8 latent dimensions were active (LSTM:
+4), more than the 2--3 in the simulation, which suggests that the real courses vary in
+more ways than the simulated worlds. The validation loss lies below the training loss from
+the first epoch because two parts of training are switched off in evaluation: the hidden
+previous outcome and the sampling of $z$. In pretraining, where neither exists, the two
+losses coincide (Figure~\ref{fig:curves}).
 
 \begin{figure}[ht]
 \centering
@@ -385,11 +388,15 @@ of the KL annealing (epoch 20), after which early stopping started; dot: best ep
 \label{fig:vaecurves}
 \end{figure}
 
-\subsection{Number of subtypes and robustness}
+\subsection{Number of groups and robustness}
 \label{sec:robust}
-The gap statistic chose $K = 2$ with both encoders. The gap rose clearly from $K = 1$ to 2 and was flat after that
-(transformer 1.23, 1.28, 1.29, 1.27, 1.27 for $K = 1$--5), so the latent space holds a
-two-way split but no sharply separated groups.
+The gap statistic chose $K = 2$ with both encoders. The gap rose from $K = 1$ to 2 and
+was flat after that (transformer 1.23, 1.28, 1.29, 1.27, 1.27 for $K = 1$--5). Along the
+line between the two group centres the patients form a single peak
+(Figure~\ref{fig:latentcheck}): the two groups are the two halves of a continuum rather
+than separate clusters (Section~\ref{sec:split}).
+
+
 
 \paragraph{Robustness.} To check robustness, the VAE was retrained with four more seeds from
 the same pretrained encoder, and once more after a second pretraining with a new split,
@@ -408,52 +415,77 @@ clustering.
 
 \input{tables/tab_robust}
 
-
-\paragraph{Transformer vs LSTM.} The two encoders produced nearly the same two subtypes
+\paragraph{Transformer vs LSTM.} The two encoders produced nearly the same two groups
 (Table~\ref{tab:lstm}): ARI 0.79, with 97\,\% and 93\,\% of the patients of each
-transformer subtype in the matching LSTM subtype. The LSTM used fewer latent dimensions
+transformer group in the matching LSTM group. The LSTM used fewer latent dimensions
 (4 vs 6). Its two groups described the same split: low burden (45\,\%; median 14 bins,
 33\,\% delirium-like assessments, 2.5 positive items) and high burden (55\,\%; 23 bins,
 64\,\%, 4.0 items), with the same RASS and medication. Its agreement with the HMM was the
-same as the transformer's (ARI 0.13 with the shared $K = 4$; persistent 81\,\% and relapsing
-89\,\% in the high-burden group, coma-alternating 66\,\% and resolving 72\,\% in the
-low-burden group), so the nesting described below does not depend on the encoder.
+same as the transformer's (ARI 0.13 with the shared $K = 4$; persistent 81\,\% and
+relapsing 89\,\% in the high-burden group, coma-alternating 66\,\% and resolving 72\,\%
+in the low-burden group), so the nesting described below does not depend on the encoder.
 
 \input{tables/tab_lstm}
 
-\subsection{The two subtypes}
-In the transformer run, the groups differed in delirium burden, not in sedation. The low-burden group (47\,\%) had shorter courses (median 14 bins), 0.3 days of
-coma and 0.9 days with a delirium-like assessment ($\geq 4$ positive items) in the first
-week, and 34\,\% delirium-like assessments. The high-burden group (53\,\%) had 25 bins,
-0.7 and 1.7 days, and 64\,\%. RASS, medication and the share of empty bins were similar.
-High-burden patients were older and sicker at admission (Table~\ref{tab:validation_K2}:
-SAPS II 56 vs 48, SMD 0.48; age 66 vs 61, SMD 0.35), but sex and the time to the first
-delirium did not differ.
+\subsection{What the split is}
+\label{sec:split}
+In the transformer run, the grouping rests on a single latent dimension: $k$-means split
+the patients at about zero on the most informative dimension (mean KL 1.28), while the two
+groups overlapped in all other dimensions, and along the line between the two group
+centres the patients form a single peak (Figure~\ref{fig:latentcheck}). This dimension
+correlated with the share of positive ICDSC items per patient (Spearman 0.51--0.79 for
+items 2, 3, 5, 6, 7 and 8; 0.28 for hallucination), only weakly with the length of the
+course (0.27), and not with any medication class ($|\rho| \le 0.08$): it is an axis of
+delirium symptom burden, and the two groups are its lower and upper half. The other
+dimensions related to the symptom profile (e.g.\ sleep--wake disturbance 0.56,
+hallucination $-0.43$) but did not separate the groups.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{latent_top2.png}
+\caption{Latent means of the transformer VAE, coloured by $k$-means group (blue, group 1:
+low burden; red, group 2: high burden). Left: the two most informative latent dimensions;
+the groups are split along one dimension and overlap in the other. Right: distribution of
+the patients along the line between the two group centres (0 = $k$-means cut; outline: all
+patients): a single peak, so the groups are the lower and upper half of a continuum.}
+\label{fig:latentcheck}
+\end{figure}
+
+Accordingly, the groups differed in delirium burden, not in sedation. The low-burden group
+(47\,\%) had shorter courses (median 14 bins), 0.3 days of coma and 0.9 days with a
+delirium-like assessment ($\geq 4$ positive items) in the first week, and 34\,\%
+delirium-like assessments. The high-burden group (53\,\%) had 25 bins, 0.7 and 1.7 days,
+and 64\,\%. RASS, medication and the share of empty bins were similar. High-burden
+patients were older and sicker at admission (Table~\ref{tab:validation_K2}: SAPS II 56 vs
+48, SMD 0.48; age 66 vs 61, SMD 0.35), but sex and the time to the first delirium did not
+differ.
 
 \input{tables/tab_validation_K2}
 
-\paragraph{Agreement with the HMM.} The VAE subtypes were nested in the HMM course
-subtypes (Figure~\ref{fig:map}, Table~\ref{tab:cross}): 79\,\% of the persistent and
-87\,\% of the relapsing patients were in the high-burden group, and 69\,\% of the
-coma-alternating and 74\,\% of the resolving patients in the low-burden group. Many
-patients are uncertain between HMM subtypes (mean top posterior 0.63--0.72); counting each
-patient by their posterior probabilities instead of their most likely subtype, the pattern
-held but was weaker (66, 81, 65 and 67\,\%; LSTM: 69, 84, 63 and 65\,\%). The VAE split
-thus coarsens the four HMM patterns along one axis, the delirium burden, while the HMM
-adds the type of course. The ARI between the two partitions was low (0.14), as expected
-when each method reaches only 0.26--0.33 against the truth in the simulation.
+\paragraph{Agreement with the HMM.} The VAE groups were nested in the HMM course subtypes
+(Figure~\ref{fig:map}, Table~\ref{tab:cross}): 79\,\% of the persistent and 87\,\% of the
+relapsing patients were in the high-burden group, and 69\,\% of the coma-alternating and
+74\,\% of the resolving patients in the low-burden group. Many patients are uncertain
+between HMM subtypes (mean top posterior 0.63--0.72); counting each patient by their
+posterior probabilities instead of their most likely subtype, the pattern held but was
+weaker (66, 81, 65 and 67\,\%; LSTM: 69, 84, 63 and 65\,\%). The VAE split thus coarsens
+the four HMM patterns along one axis, the delirium burden, while the HMM adds the shape of
+the course. The ARI between the two partitions was low (0.14), partly by construction: a
+two-group split that exactly merged the four HMM subtypes would reach only about 0.5, and
+each method reached only 0.26--0.33 against the truth in the simulation.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{fig_vae_hmm_map.png}
 \caption{Latent space of the transformer VAE (first two principal components of the active
-dimensions of $\mu$), coloured by (a) the VAE subtype and (b) the most likely HMM subtype;
-(c) each HMM subtype split between the two VAE subtypes (most likely subtype; $n$ per HMM
+dimensions of $\mu$), coloured by (a) the VAE group and (b) the most likely HMM subtype;
+(c) each HMM subtype split between the two VAE groups (most likely subtype; $n$ per HMM
 subtype on the right).}
 \label{fig:map}
 \end{figure}
 
 \input{tables/tab_cross}
+
 
 \subsection{Outcomes}
 The outcomes were analysed with the outcome plan and scripts of the thesis: 90-day
@@ -462,36 +494,46 @@ admission type and ventilation at the first delirium, and Holm correction for th
 secondary outcomes. Outcomes after the ICU are available for patients admitted from July
 2021; they were analysed in ICU survivors with complete covariates ($n = 1{,}388$ for
 90-day mortality). The thesis weights the HMM subtypes by their posterior probabilities
-(BCH; \citealp{bolck_bch_2004,vermunt_bch_2010}); $k$-means gives each patient one cluster
-with certainty, so the VAE subtypes entered with weight 1 and the analysis reduces to
+(BCH; \citealp{bolck_bch_2004,vermunt_bch_2010}); $k$-means gives each patient one group
+with certainty, so the VAE groups entered with weight 1 and the analysis reduces to
 ordinary regression, whose confidence intervals do not include the uncertainty of the
-cluster assignment. The results below are for the transformer run.
+group assignment. The results below are for the transformer run.
 
-The adjusted 90-day mortality after the ICU (primary outcome) was 10\,\% in the
-low-burden and 20\,\% in the high-burden group ($p < 0.001$;
-Table~\ref{tab:outcome_K2}), whereas the HMM course subtypes were not associated with it
-($p = 0.28$ in the thesis). At one year the difference was smaller (21 vs 26\,\%,
-Holm-corrected $p = 0.06$). The LSTM run gave the same result (90 days: 10 vs 19\,\%,
-$p < 0.001$; Table~\ref{tab:lstm}), so the finding does not depend on the encoder. Within
-every HMM subtype, the crude 90-day mortality of high-burden patients was about two to
-three times that of low-burden patients (Table~\ref{tab:cross}), so the burden axis
-carries prognostic information that the course type does not. Conversely, coded delirium
-(ICD F05) varied with the HMM subtype within each VAE group (lowest in the
-coma-alternating pattern). High-burden patients also had delirium coded more often (57 vs
-75\,\%) and were more often transferred or discharged directly at ICU discharge (18 vs
-36\,\%).
+The adjusted 90-day mortality after the ICU (primary outcome) was 10\,\% in the low-burden
+and 20\,\% in the high-burden group ($p < 0.001$; Table~\ref{tab:outcome_K2}), whereas the
+HMM course subtypes showed no significant association with it ($p = 0.28$ in the thesis).
+At one year the difference was smaller (21 vs 26\,\%, Holm-corrected $p = 0.06$). The LSTM
+run gave the same result (90 days: 10 vs 19\,\%, $p < 0.001$; Table~\ref{tab:lstm}), so
+the finding does not depend on the encoder. Within every HMM subtype, the crude 90-day
+mortality of high-burden patients was about two to three times that of low-burden
+patients (Table~\ref{tab:cross}). That more delirium goes with higher mortality is known;
+the result mainly shows that the main axis of the latent space, found without any
+outcome, is clinically meaningful. The comparison with the HMM is not even: the HMM
+subtypes enter with their membership uncertainty (BCH) and four groups share the test,
+whereas the VAE groups enter as certain. Coded delirium (ICD F05) varied with the HMM
+subtype within each VAE group (lowest in the coma-alternating pattern). High-burden
+patients also had delirium coded more often (57 vs 75\,\%) and were more often transferred
+or discharged directly at ICU discharge (18 vs 36\,\%).
 
 \input{tables/tab_outcome_K2}
-
 
 %=========================================================================
 \section{Problems and further work}
 %=========================================================================
 \begin{itemize}\itemsep1pt
-  \item \textbf{$K$ is not identified.} The gap curve is flat beyond $K = 2$, and runs
-        disagree on 2 versus 3. A mixture prior would put $K$ into the model and give a
-        likelihood to compare: a Gaussian-mixture VAE or VaDE
-        \citep{dilokthanakul_gmvae_2016,jiang_vade_2017}.
+  \item \textbf{Typical courses with fuzzy boundaries.} Both models find clearly different
+        typical courses, but individual patients overlap between them. In the HMM, many
+        patients are uncertain between subtypes (mean top posterior 0.63--0.72), and the
+        observed courses of different subtypes overlap. In the VAE, the patients formed
+        one cloud: the split lies in a single dimension of symptom burden, along which the
+        patients have one peak; the gap statistic was flat beyond $K = 2$, and the number
+        of groups did not reproduce. The standard normal prior itself favours a single
+        cloud, so only a mixture prior \citep{dilokthanakul_gmvae_2016,jiang_vade_2017},
+        which also puts $K$ into the model, could show whether separate groups exist.
+  \item \textbf{Burden rather than subtype.} The dominant latent axis is the delirium
+        symptom burden, which is known to go with worse outcomes. It was not tested whether
+        the split predicts mortality better than a simple summary such as the number of
+        delirium days.
   \item \textbf{Home advantage of the HMM.} All simulated worlds were generated by
         HMMs, so the comparison favours the HMM. A world from a non-Markov process (e.g.\
         long memory or symptom profiles that change within a subtype) is needed to see
@@ -499,29 +541,31 @@ coma-alternating pattern). High-burden patients also had delirium coded more oft
   \item \textbf{Assignment.} The VAE assigns patients worse than the HMM on HMM data. The
         encoder is not the reason (the LSTM is no worse); the two-step design (embed, then
         cluster) is a candidate.
-  \item \textbf{No tuning.} Encoder sizes were defaults; they could be tuned on the
-        masked validation loss. With five datasets per world, differences of a few
-        datasets in correct $K$ are within noise.
+  \item \textbf{Decoder.} The chosen AR decoder sees only the last observed bin, which is
+        Markov-like given $z$. A causal transformer decoder would drop this, but sees the
+        whole history and so risks ignoring $z$ (posterior collapse).
+  \item \textbf{Not evaluated.} The reconstruction was assessed by its loss and the effect
+        of $z$ only, not by accuracy against baselines as for the pretraining, and no VAE
+        without pretraining was trained, so the benefit of pretraining is untested.
+  \item \textbf{No tuning.} Encoder sizes and the annealing schedule were defaults; the
+        sizes could be tuned on the masked validation loss. With five datasets per world,
+        differences of a few datasets in correct $K$ are within noise.
   \item \textbf{Outcomes.} The VAE outcome analysis was run after the thesis outcome
         analysis, with its plan; it is exploratory. F05 coding is partly circular, since
         both models use the ICDSC items, and the high-burden group is older and sicker, so
         residual confounding is possible despite adjustment.
-  \item \textbf{Typical courses with fuzzy boundaries.} Both models find clearly different
-      typical courses, but individual patients overlap between them. In the HMM, many
-      patients are uncertain between subtypes (mean top posterior 0.63--0.72), and the
-      observed courses of different subtypes overlap. In the VAE, the patients formed one
-      cloud that $k$-means cut across its main axis, the gap statistic was flat beyond
-      $K = 2$, and the number of groups did not reproduce; but the standard normal prior
-      itself favours a single cloud, so only a mixture prior
-      \citep{dilokthanakul_gmvae_2016,jiang_vade_2017} could show whether separate groups
-      exist. The subtypes are best read as typical courses with fuzzy boundaries.
 \end{itemize}
 
 \paragraph{Conclusion.} A VAE with a pretrained encoder, chosen and tested in a simulation
-study, found a reproducible low-/high-burden split of ICU delirium courses that is nested
-in the HMM course subtypes and is associated with 90-day mortality. On HMM-generated data
-it did not beat the HMM, and self-attention brought no benefit over an LSTM for courses of
-this length.
+study, did not find separate subtypes of ICU delirium courses. Its latent space formed one
+continuous cloud whose dominant axis was the delirium symptom burden; $k$-means split this
+axis into a lower and a higher half that was reproducible across runs and encoders, nested
+in the four HMM course patterns, and associated with 90-day mortality. The remaining latent
+dimensions described the symptom profile but did not separate groups. On HMM-generated
+data the VAE did not beat the HMM, and self-attention brought no benefit over an LSTM for
+courses of this length. Together with the uncertain memberships of the HMM, the results
+suggest that delirium courses vary along a continuum with typical patterns rather than
+falling into distinct subtypes; a VAE with a mixture prior would test this directly.
 
 
 \bibliographystyle{plainnat}
